@@ -10,10 +10,10 @@
 /* VOICE work tool for a whole team, calm and dense, nothing decorative
    IDEA the magnetic planning board on the office wall: name magnets on cards, everyone sees everything
    PICTURE the "who is on what" strip: each person, their cards and live progress bars, above the board itself
-   COLOUR cobalt title strip, white cards on pale blue zones, priority red/amber/cobalt/grey; night #0a0d18
+   COLOUR black title strip and buttons, white cards on light grey zones, priority red/amber/blue/grey; night #0c0c0d
    TYPE Space Grotesk for priority codes and figures + Noto Sans KR for text
    LAYOUT laptop: strip, people, toolbar, three columns + activity rail; 720px rail drops below; phone stacks */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#11131a,#e9ecf5);--mut:light-dark(#5b6170,#9aa1b5);--zone:light-dark(#eef2ff,#121831);--card:light-dark(#ffffff,#1a2140);--line:light-dark(#d6dcf0,#2a3358);--co:#1240e0;--co2:light-dark(#1240e0,#7d9bff);--p0:#e5242a;--p1:#e07a00;--p2:light-dark(#1240e0,#6f8fff);--p3:light-dark(#7a8094,#8a90a6)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0c0d);--ink:light-dark(#111111,#ececec);--mut:light-dark(#5f5f63,#a0a0a6);--zone:light-dark(#f2f2f2,#18191b);--card:light-dark(#ffffff,#222326);--line:light-dark(#dcdcdc,#333438);--co:#111111;--co2:light-dark(#111111,#ececec);--btn:light-dark(#111111,#ececec);--btnInk:light-dark(#ffffff,#111111);--p0:#e5242a;--p1:#e07a00;--p2:light-dark(#1240e0,#6f8fff);--p3:light-dark(#7a8094,#8a90a6)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -25,7 +25,7 @@ button{cursor:pointer}
 .num,.pri,.cnt{font-family:"Space Grotesk","Noto Sans KR",sans-serif}
 .pad{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
 .wrap{max-width:1320px;margin:0 auto}
-.top{background:var(--co);color:#fff;padding-top:22px;padding-bottom:22px}
+.top{background:var(--co);border-bottom:1px solid var(--line);color:#fff;padding-top:22px;padding-bottom:22px}
 .top .wrap{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 28px}
 .top h1{margin:0;font-size:clamp(28px,4vw,40px);line-height:1.05;letter-spacing:-.02em;font-weight:800}
 .top p{margin:6px 0 0;opacity:.85}
@@ -34,7 +34,7 @@ button{cursor:pointer}
 .stat b{display:block;font:700 28px/1 "Space Grotesk",sans-serif}
 .stat span{font-size:13px;opacity:.85}
 .new{background:#fff;color:var(--co);border:0;border-radius:10px;padding:0 18px;height:46px;font-weight:700}
-.new:hover{background:#e3e9ff}
+.new:hover{background:#e4e4e4}
 .note{margin:0;padding:10px 14px;border-radius:10px;background:var(--zone);color:var(--mut);font-size:13px}
 .note.warn{background:light-dark(#fff1e0,#33230e);color:light-dark(#7a4100,#ffc680)}
 section h2{font-size:19px;margin:0 0 12px;letter-spacing:-.01em}
@@ -89,8 +89,8 @@ section h2{font-size:19px;margin:0 0 12px;letter-spacing:-.01em}
 .free{font-size:13px;color:var(--mut);margin-right:auto}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:0 12px;min-height:34px;font-size:13px;font-weight:500}
 .btn:hover{border-color:var(--co2)}
-.btn.go{background:var(--co);border-color:var(--co);color:#fff;font-weight:700}
-.btn.go:hover{background:#0b33bb}
+.btn.go{background:var(--btn);border-color:var(--btn);color:var(--btnInk);font-weight:700}
+.btn.go:hover{background:color-mix(in srgb,var(--btn) 82%,var(--bg))}
 .btn.red{color:var(--p0)}
 .empty{color:var(--mut);font-size:14px;text-align:center;padding:24px 8px;border:1px dashed var(--line);border-radius:10px}
 .feed{background:var(--zone);border-radius:14px;padding:14px;align-self:start;position:sticky;top:12px}
@@ -110,7 +110,7 @@ section h2{font-size:19px;margin:0 0 12px;letter-spacing:-.01em}
 .prow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .prow button{border:2px solid var(--line);background:var(--card);border-radius:10px;min-height:44px;font-weight:700}
 .prow button[aria-pressed=true]{border-color:var(--pc);background:var(--pc);color:#fff}
-.dlg input[type=range]{width:100%;accent-color:var(--co)}
+.dlg input[type=range]{width:100%;accent-color:var(--btn)}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 .acts .sp{flex:1}
 .acts .btn{min-height:44px;padding:0 18px;font-size:15px}
@@ -202,7 +202,7 @@ section h2{font-size:19px;margin:0 0 12px;letter-spacing:-.01em}
 const PRI=[{k:'P0',l:'긴급'},{k:'P1',l:'높음'},{k:'P2',l:'보통'},{k:'P3',l:'낮음'}];
 const COLS=[{k:'todo',l:'할 일',h:'가져갈 사람을 기다리는 업무'},{k:'doing',l:'진행 중',h:'누가 맡았는지 표시됩니다'},{k:'done',l:'완료',h:''}];
 const TAGS=['기획','디자인','개발','마케팅','운영'];
-const AVC=['#1240e0','#e5242a','#0d8a5f','#e07a00','#7a3fd1','#0b8fb3','#c2367a'];
+const AVC=['#3a3a3f','#e5242a','#0d8a5f','#e07a00','#7a3fd1','#0b8fb3','#c2367a'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let tasks=[],me=null,myName='나',canWrite=true,mode='loading',col=null,user=null,names={},asked=new Set();
