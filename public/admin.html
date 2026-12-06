@@ -30,6 +30,17 @@ li .d{grid-column:2;color:var(--mut);font-size:14px;overflow-wrap:anywhere}
 li .dot{grid-row:1/3;align-self:start;margin-top:1px}
 .dot{width:22px;height:22px;border-radius:50%;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700}
 .dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}
+code{font-size:14px}
+.chs{border:0;padding:0;margin:0 0 8px;display:flex;flex-wrap:wrap;gap:6px 18px}
+.chs legend{font-size:14px;font-weight:700;margin-bottom:6px;padding:0}
+.chs label{display:flex;align-items:center;gap:8px;min-height:44px}
+.chs input{width:20px;height:20px;accent-color:var(--btn)}
+.chs small{color:var(--mut)}
+.fl{display:block;font-size:14px;font-weight:700;margin:10px 0 6px}
+select,textarea{width:100%;font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{min-height:100px;resize:vertical}
+.cnt{margin:6px 0 14px!important;font-size:13px}
+.cnt.lms{color:#e07a00}
 </style>
 </head>
 <body>
@@ -50,10 +61,58 @@ li .dot{grid-row:1/3;align-self:start;margin-top:1px}
     <button type="button" data-test="sms-test" data-label="테스트 문자 보내기">테스트 문자 보내기</button>
     <div class="res" aria-live="polite"></div>
   </section>
+  <section class="card">
+    <h2>메시지 발송 테스트</h2>
+    <p>내용을 직접 써서 보내 봅니다. 문자는 Railway의 <code>SOLAPI_TO</code>에 등록한 번호로만 보낼 수 있습니다.</p>
+    <form id="sendForm">
+      <fieldset class="chs"><legend>보낼 곳</legend>
+        <label><input type="checkbox" id="chTg" value="telegram" checked> 텔레그램 <small id="tgState"></small></label>
+        <label><input type="checkbox" id="chSms" value="sms"> 문자 <small id="smsState"></small></label>
+      </fieldset>
+      <label class="fl" for="smsTo">문자 받는 번호</label>
+      <select id="smsTo"></select>
+      <label class="fl" for="msg">내용</label>
+      <textarea id="msg" maxlength="500" placeholder="예: 내일 오전 10시 스프린트 회의가 있습니다."></textarea>
+      <p class="cnt" id="cnt">0바이트 · 단문(SMS)</p>
+      <button type="submit" id="sendBtn">메시지 보내기</button>
+    </form>
+    <div class="res" id="sendRes" aria-live="polite"></div>
+  </section>
 </main>
 <script>
 {
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
+const showResult=(res,j)=>{
+  res.append(el('p','sum '+(j.성공?'ok':'bad'),j.성공?'보냈습니다. 받는 쪽을 확인하세요.':'보내지 못했습니다. 아래에서 실패한 단계를 확인하세요.'));
+  const ol=el('ol');
+  for(const s of j.steps||[]){const ok=s.결과==='성공';const li=el('li');li.append(el('span','dot '+(ok?'ok':'bad'),ok?'✓':'!'),el('b','',s.단계),el('span','d',s.내용));ol.append(li)}
+  res.append(ol);
+};
+/* message send form */
+{
+  const f=document.getElementById('sendForm'),msg=document.getElementById('msg'),cnt=document.getElementById('cnt'),sel=document.getElementById('smsTo'),out=document.getElementById('sendRes'),sb=document.getElementById('sendBtn');
+  const bytes=t=>[...t].reduce((n,c)=>n+(c.charCodeAt(0)>127?2:1),0);
+  const count=()=>{const b=bytes(msg.value),lms=b>90;cnt.textContent=`${b}바이트 · ${lms?'장문(LMS) · 문자 요금이 단문보다 높음':'단문(SMS)'}`;cnt.className='cnt'+(lms?' lms':'')};
+  msg.addEventListener('input',count);count();
+  fetch('/api/admin/config').then(r=>r.json()).then(c=>{
+    document.getElementById('tgState').textContent=c.telegram?'(설정됨)':'(환경 변수 없음)';
+    document.getElementById('smsState').textContent=c.sms?'(설정됨)':'(환경 변수 없음)';
+    sel.replaceChildren(...(c.smsTo.length?c.smsTo.map((n,i)=>{const o=el('option','',n);o.value=i;return o}):[el('option','','등록된 번호 없음 (SOLAPI_TO)')]));
+    sel.disabled=!c.smsTo.length;
+  }).catch(()=>{});
+  f.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const channels=['chTg','chSms'].map(id=>document.getElementById(id)).filter(x=>x.checked).map(x=>x.value);
+    sb.disabled=true;sb.textContent='보내는 중…';out.replaceChildren();
+    try{
+      const r=await fetch('/api/admin/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channels,to:sel.value,text:msg.value})});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok){out.append(el('p','sum bad',j.안내||j.error||'보내지 못했습니다'));return}
+      showResult(out,j);
+    }catch{out.append(el('p','sum bad','서버에 연결하지 못했습니다. 잠시 뒤에 다시 시도해 주세요.'))}
+    finally{sb.disabled=false;sb.textContent='메시지 보내기'}
+  });
+}
 for(const btn of document.querySelectorAll('[data-test]')){
   const res=btn.nextElementSibling;
   btn.addEventListener('click',async()=>{

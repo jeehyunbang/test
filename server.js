@@ -246,6 +246,40 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
       return fs.createReadStream(ADMIN_FILE).pipe(res);
     }
+    if (req.method === 'GET' && p === '/api/admin/config') {
+      return send(res, 200, {
+        telegram: !!(TG_TOKEN && TG_CHAT),
+        sms: !!(SOL_KEY && SOL_SECRET && SOL_FROM && SOL_TO.length),
+        smsTo: SOL_TO.map(mask),
+      });
+    }
+    if (req.method === 'POST' && p === '/api/admin/send') {
+      const b = await readBody(req);
+      const text = str(b.text, 500);
+      const ch = Array.isArray(b.channels) ? b.channels : [];
+      const useTg = ch.includes('telegram'), useSms = ch.includes('sms');
+      if (!text) return send(res, 400, { 안내: '보낼 내용을 입력해 주세요' });
+      if (!useTg && !useSms) return send(res, 400, { 안내: '보낼 곳을 하나 이상 골라 주세요' });
+      // 받는 번호는 SOLAPI_TO에 등록된 번호 중에서만 (순번으로 지정) — 비밀번호 없는 페이지라 임의 번호 발송을 막음
+      const to = SOL_TO[Number(b.to)];
+      if (useSms && !to) return send(res, 400, { 안내: '받는 번호를 골라 주세요' });
+      if (useSms && Date.now() - lastSmsTest < 30000) return send(res, 429, { 안내: '문자는 30초에 한 번만 보낼 수 있어요. 잠시 뒤에 다시 시도해 주세요' });
+      if (useTg && !useSms && Date.now() - lastTest < 10000) return send(res, 429, { 안내: '10초 뒤에 다시 시도해 주세요' });
+      if (useSms) lastSmsTest = Date.now();
+      if (useTg) lastTest = Date.now();
+      const steps = [];
+      const add = (name, ok, detail) => steps.push({ 단계: name, 결과: ok ? '성공' : '실패', 내용: detail });
+      if (useTg) {
+        if (!TG_TOKEN || !TG_CHAT) add('텔레그램', false, '텔레그램 환경 변수가 없습니다');
+        else { const r = await tg('sendMessage', { chat_id: TG_CHAT, text }); add('텔레그램', r.ok, r.ok ? '보냄' : r.error); }
+      }
+      if (useSms) {
+        if (!SOL_KEY || !SOL_SECRET || !SOL_FROM) add(`문자 → ${mask(to)}`, false, '솔라피 환경 변수가 없습니다');
+        else { const r = await solapiSend(to, text); add(`문자 → ${mask(to)}`, r.ok, r.ok ? '접수됨. 휴대폰을 확인하세요' : `${r.error} (허용 IP, 발신번호, 잔액, 키를 확인)`); }
+      }
+      console.log('관리자 메시지 발송:', JSON.stringify(steps));
+      return send(res, 200, { 성공: steps.every(x => x.결과 === '성공'), steps });
+    }
     if (req.method === 'POST' && p === '/api/admin/sms-test') {
       if (Date.now() - lastSmsTest < 30000) return send(res, 429, { 안내: '문자는 30초에 한 번만 보낼 수 있어요. 잠시 뒤에 다시 시도해 주세요' });
       lastSmsTest = Date.now();
