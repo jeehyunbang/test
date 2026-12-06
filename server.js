@@ -15,6 +15,7 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'tasks.json');
 const SEED_FILE = path.join(__dirname, 'seed.json');
 const PAGE_FILE = path.join(__dirname, 'public', 'index.html');
+const ADMIN_FILE = path.join(__dirname, 'public', 'admin.html');
 const TG_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
 const TG_CHAT = (process.env.TELEGRAM_CHAT_ID || '').trim();
 const PASSWORD = process.env.BOARD_PASSWORD || '';
@@ -168,7 +169,11 @@ const server = http.createServer(async (req, res) => {
       return fs.createReadStream(PAGE_FILE).pipe(res);
     }
     if (req.method === 'GET' && p === '/api/tasks') return send(res, 200, tasks);
-    if (req.method === 'GET' && p === '/telegram-test') {
+    if (req.method === 'GET' && p === '/admin') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      return fs.createReadStream(ADMIN_FILE).pipe(res);
+    }
+    if (req.method === 'POST' && p === '/api/admin/telegram-test') {
       if (Date.now() - lastTest < 10000) return send(res, 429, { 안내: '10초 뒤에 다시 시도해 주세요' });
       lastTest = Date.now();
       const r = await telegramCheck();
