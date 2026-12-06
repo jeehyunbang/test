@@ -145,12 +145,21 @@ async function solapiSend(to, text) {
     return { ok: false, error: e.message };
   }
 }
+// 이 서버가 외부로 나갈 때 쓰는 공인 IP (솔라피 허용 IP 등록용)
+async function outboundIp() {
+  try {
+    const r = await fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(5000) });
+    return (await r.json()).ip || '';
+  } catch { return ''; }
+}
 const mask = n => n.length > 7 ? n.slice(0, 3) + '****' + n.slice(-4) : n;
 
 let lastSmsTest = 0;
 async function smsCheck() {
   const steps = [];
   const add = (name, ok, detail) => steps.push({ 단계: name, 결과: ok ? '성공' : '실패', 내용: detail });
+  const ip = await outboundIp();
+  add('서버 공인 IP (솔라피 허용 IP에 등록할 값)', !!ip, ip ? `${ip}  ← 솔라피 API Key의 허용 IP에 이 값을 넣으세요` : '확인하지 못했습니다');
   add('API 키 (SOLAPI_API_KEY)', !!SOL_KEY, SOL_KEY ? `들어 있음 (${SOL_KEY.length}자)` : '없음. Railway Variables에 정확히 이 이름으로 넣어 주세요');
   add('API 시크릿 (SOLAPI_API_SECRET)', !!SOL_SECRET, SOL_SECRET ? `들어 있음 (${SOL_SECRET.length}자)` : '없음. Railway Variables에 정확히 이 이름으로 넣어 주세요');
   add('발신번호 (SOLAPI_SENDER)', !!SOL_FROM, SOL_FROM ? `${SOL_FROM} (솔라피에 등록·인증된 번호여야 함)` : '없음. 솔라피에 등록한 발신번호를 넣어 주세요');
@@ -162,7 +171,7 @@ async function smsCheck() {
     const r = await solapiSend(to, text);
     allOk = allOk && r.ok;
     add(`문자 보내기 → ${mask(to)}`, r.ok, r.ok ? '접수됨. 휴대폰을 확인하세요' :
-      `${r.error} (발신번호 미등록, 잔액 부족, 키 오류인지 솔라피 콘솔에서 확인)`);
+      `${r.error} (허용 IP 불일치, 발신번호 미등록, 잔액 부족, 키 오류인지 솔라피 콘솔에서 확인)`);
   }
   return { 성공: allOk, steps };
 }
