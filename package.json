@@ -1,0 +1,10 @@
+{
+  "name": "team-task-board",
+  "version": "1.0.0",
+  "description": "팀 업무 보드: 우선순위 공유, 업무 가져가기, 새 업무 텔레그램 알림",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED",
+  "private": true
+}

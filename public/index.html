@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>팀 업무 보드</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* VOICE work tool for a whole team, calm and dense, nothing decorative
+   IDEA the magnetic planning board on the office wall: name magnets on cards, everyone sees everything
+   PICTURE the "who is on what" strip: each person, their cards and live progress bars, above the board itself
+   COLOUR black title strip and buttons, white cards on light grey zones, priority red/amber/blue/grey; night #0c0c0d
+   TYPE Space Grotesk for priority codes and figures + Noto Sans KR for text
+   LAYOUT laptop: strip, people, toolbar, three columns + activity rail; 720px rail drops below; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0c0d);--ink:light-dark(#111111,#ececec);--mut:light-dark(#5f5f63,#a0a0a6);--zone:light-dark(#f2f2f2,#18191b);--card:light-dark(#ffffff,#222326);--line:light-dark(#dcdcdc,#333438);--co:#111111;--co2:light-dark(#111111,#ececec);--btn:light-dark(#111111,#ececec);--btnInk:light-dark(#ffffff,#111111);--p0:#e5242a;--p1:#e07a00;--p2:light-dark(#1240e0,#6f8fff);--p3:light-dark(#7a8094,#8a90a6)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #ffb400;outline-offset:2px}
+.num,.pri,.cnt{font-family:"Space Grotesk","Noto Sans KR",sans-serif}
+.pad{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1320px;margin:0 auto}
+.top{background:var(--co);border-bottom:1px solid var(--line);color:#fff;padding-top:22px;padding-bottom:22px}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 28px}
+.top h1{margin:0;font-size:clamp(28px,4vw,40px);line-height:1.05;letter-spacing:-.02em;font-weight:800}
+.top p{margin:6px 0 0;opacity:.85}
+.ttl{flex:1 1 320px}
+.stats{display:flex;flex-wrap:wrap;gap:6px 22px}
+.stat b{display:block;font:700 28px/1 "Space Grotesk",sans-serif}
+.stat span{font-size:13px;opacity:.85}
+.new{background:#fff;color:var(--co);border:0;border-radius:10px;padding:0 18px;height:46px;font-weight:700}
+.new:hover{background:#e4e4e4}
+.who{background:none;color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:10px;padding:0 14px;height:46px;font-weight:500}
+.who:hover{border-color:#fff}
+.note{margin:0;padding:10px 14px;border-radius:10px;background:var(--zone);color:var(--mut);font-size:13px}
+.note.warn{background:light-dark(#fff1e0,#33230e);color:light-dark(#7a4100,#ffc680)}
+section h2{font-size:19px;margin:0 0 12px;letter-spacing:-.01em}
+.people{padding-top:24px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.person{background:var(--zone);border-radius:14px;padding:14px}
+.person.me{box-shadow:inset 0 0 0 2px var(--co2)}
+.ph{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.av{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px;box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.ph b{font-size:16px}
+.ph small{margin-left:auto;color:var(--mut);white-space:nowrap}
+.pt{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:6px}
+.pt:hover{border-color:var(--co2)}
+.pt .l1{display:flex;gap:8px;align-items:baseline}
+.pt .l1 span:last-child{font-weight:500}
+.pt em{display:block;font-style:normal;color:var(--mut);font-size:13px;margin-top:2px}
+.bar{height:6px;border-radius:3px;background:var(--line);margin-top:7px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--co2);border-radius:3px;transition:width .4s}
+.idle{color:var(--mut);font-size:14px;margin:4px 0 0}
+.tools{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding-top:22px;padding-bottom:12px}
+.seg{display:flex;flex-wrap:wrap;gap:4px;background:var(--zone);padding:4px;border-radius:12px}
+.seg button,.chip{border:0;background:none;border-radius:9px;padding:0 12px;min-height:38px;color:var(--mut);font-weight:500}
+.seg button[aria-pressed=true],.chip[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{border:1px solid var(--line)}
+.search{flex:1 1 200px;max-width:320px;height:42px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);font-size:16px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;padding-bottom:48px}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+.col{background:var(--zone);border-radius:14px;padding:12px;min-height:200px;transition:box-shadow .15s}
+.col.over{box-shadow:inset 0 0 0 2px var(--co2)}
+.ch{display:flex;align-items:baseline;gap:8px;margin:2px 4px 10px}
+.ch h2{margin:0;font-size:17px}
+.ch .cnt{color:var(--mut);font-weight:700}
+.ch small{margin-left:auto;color:var(--mut);font-size:12px;text-align:right}
+.card{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--pc);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.card.drag{opacity:.4}
+.card.done h3{color:var(--mut);text-decoration:line-through;text-decoration-thickness:1px}
+.r1{display:flex;align-items:center;gap:6px}
+.pri{border:0;border-radius:6px;padding:2px 8px;min-height:28px;font-size:13px;font-weight:700;color:#fff;background:var(--pc);white-space:nowrap}
+.pri span{font-family:"Noto Sans KR",sans-serif;font-weight:500;margin-left:3px}
+.tag{font-size:12px;color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:1px 7px;white-space:nowrap}
+.sample{font-size:12px;color:var(--mut)}
+.mv{margin-left:auto;display:flex;gap:2px}
+.mv button{width:32px;height:32px;border:0;border-radius:8px;background:none;color:var(--mut);font-size:16px}
+.mv button:hover{background:var(--zone);color:var(--ink)}
+.card h3{margin:6px 0 2px;font-size:15px;font-weight:700;line-height:1.4;cursor:pointer}
+.card h3:hover{color:var(--co2)}
+.card .nt{margin:2px 0 0;font-size:13px;color:var(--mut)}
+.foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:9px}
+.own{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500;margin-right:auto}
+.own .av{width:24px;height:24px;font-size:12px}
+.free{font-size:13px;color:var(--mut);margin-right:auto}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:0 12px;min-height:34px;font-size:13px;font-weight:500}
+.btn:hover{border-color:var(--co2)}
+.btn.go{background:var(--btn);border-color:var(--btn);color:var(--btnInk);font-weight:700}
+.btn.go:hover{background:color-mix(in srgb,var(--btn) 82%,var(--bg))}
+.btn.red{color:var(--p0)}
+.empty{color:var(--mut);font-size:14px;text-align:center;padding:24px 8px;border:1px dashed var(--line);border-radius:10px}
+.feed{background:var(--zone);border-radius:14px;padding:14px;align-self:start;position:sticky;top:12px}
+.feed ol{list-style:none;margin:0;padding:0;max-height:70vh;overflow:auto}
+.feed li{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.feed li:first-child{border-top:0}
+.feed .av{width:28px;height:28px;font-size:12px}
+.feed time{display:block;color:var(--mut);font-size:12px}
+.feed q{quotes:none;font-weight:500}
+.ov{position:fixed;inset:0;background:rgba(5,10,30,.5);display:none;align-items:flex-start;justify-content:center;padding:5vh 16px;overflow:auto;z-index:10}
+.ov.on{display:flex}
+.dlg{background:var(--bg);border-radius:16px;width:min(560px,100%);padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.dlg h2{margin:0 0 14px;font-size:22px}
+.dlg label{display:block;font-size:13px;font-weight:700;margin:12px 0 5px}
+.dlg input[type=text],.dlg textarea,.dlg select{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);font-size:16px}
+.dlg textarea{min-height:80px;resize:vertical}
+.prow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.prow button{border:2px solid var(--line);background:var(--card);border-radius:10px;min-height:44px;font-weight:700}
+.prow button[aria-pressed=true]{border-color:var(--pc);background:var(--pc);color:#fff}
+.dlg input[type=range]{width:100%;accent-color:var(--btn)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.acts .sp{flex:1}
+.acts .btn{min-height:44px;padding:0 18px;font-size:15px}
+.hist{margin:16px 0 0;padding:12px 0 0;border-top:1px solid var(--line);list-style:none;font-size:13px;color:var(--mut)}
+.hist li{padding:2px 0}
+.menu{position:fixed;z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.25);display:none}
+.menu.on{display:block}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:8px 10px;border-radius:8px;min-height:40px;text-align:left}
+.menu button:hover{background:var(--zone)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#11131a;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;max-width:90vw}
+.toast.on{opacity:1}
+.p0{--pc:var(--p0)}.p1{--pc:var(--p1)}.p2{--pc:var(--p2)}.p3{--pc:var(--p3)}
+@media(max-width:1100px){.main{grid-template-columns:minmax(0,1fr)}.feed{position:static}.feed ol{max-height:none}}
+@media(max-width:760px){.board{grid-template-columns:minmax(0,1fr)}.col{min-height:0}.search{max-width:none}}
+@media(prefers-reduced-motion:reduce){.bar i,.col{transition:none}}
+</style>
+</head>
+<body>
+<header class="top pad">
+  <div class="wrap">
+    <div class="ttl">
+      <h1>팀 업무 보드</h1>
+      <p>팀의 모든 업무를 함께 보고, 원하는 업무를 가져가 진행 상황을 공유합니다.</p>
+    </div>
+    <div class="stats" id="stats"></div>
+    <button class="who" id="whoBtn" type="button">이름 입력</button>
+    <button class="new" id="newBtn" type="button">+ 새 업무</button>
+  </div>
+</header>
+
+<div class="pad"><div class="wrap" id="notes" style="padding-top:14px;display:grid;gap:8px"></div></div>
+
+<section class="people pad" aria-labelledby="pplH">
+  <div class="wrap">
+    <h2 id="pplH">지금 누가 무엇을 하고 있나</h2>
+    <div class="pgrid" id="people"></div>
+  </div>
+</section>
+
+<div class="pad"><div class="wrap tools">
+  <div class="seg" id="fseg" role="group" aria-label="보기">
+    <button type="button" data-f="all" aria-pressed="true">팀 전체</button>
+    <button type="button" data-f="mine" aria-pressed="false">내 업무</button>
+    <button type="button" data-f="free" aria-pressed="false">담당자 없음</button>
+    <button type="button" data-f="hot" aria-pressed="false">긴급·높음</button>
+  </div>
+  <div class="chips" id="tagChips" role="group" aria-label="분야"></div>
+  <input class="search" id="q" type="search" placeholder="업무 검색" aria-label="업무 검색">
+</div></div>
+
+<div class="pad"><div class="wrap main">
+  <div class="board" id="board"></div>
+  <aside class="feed" aria-labelledby="feedH">
+    <h2 id="feedH">최근 활동</h2>
+    <ol id="feed"></ol>
+  </aside>
+</div></div>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="dlgH">
+  <form class="dlg" id="dlg">
+    <h2 id="dlgH">새 업무</h2>
+    <label for="fTitle">업무 이름</label>
+    <input type="text" id="fTitle" required maxlength="120" placeholder="예: 온보딩 이메일 문구 다듬기">
+    <label for="fDesc">설명</label>
+    <textarea id="fDesc" maxlength="2000" placeholder="배경, 완료 기준, 참고 링크"></textarea>
+    <label>우선순위</label>
+    <div class="prow" id="fPri"></div>
+    <label for="fTag">분야</label>
+    <select id="fTag"></select>
+    <div id="progBox">
+      <label for="fProg">진행률 <span id="fProgV" class="num"></span></label>
+      <input type="range" id="fProg" min="0" max="100" step="10">
+      <label for="fNote">진행 메모 (팀에 공유됩니다)</label>
+      <input type="text" id="fNote" maxlength="200" placeholder="예: 시안 2개 중 1개 완료, 내일 리뷰 요청 예정">
+    </div>
+    <div class="acts">
+      <button type="button" class="btn red" id="delBtn">삭제</button>
+      <span class="sp"></span>
+      <button type="button" class="btn" id="cancelBtn">닫기</button>
+      <button type="submit" class="btn go" id="saveBtn">저장</button>
+    </div>
+    <ul class="hist" id="hist"></ul>
+  </form>
+</div>
+<div class="ov" id="nameOv" role="dialog" aria-modal="true" aria-labelledby="nameH">
+  <form class="dlg" id="nameDlg">
+    <h2 id="nameH">이름을 알려 주세요</h2>
+    <p style="margin:0;color:var(--mut)">업무를 등록하거나 가져갈 때 팀에 보이는 이름입니다. 이 브라우저에 기억됩니다.</p>
+    <label for="nameIn">이름</label>
+    <input type="text" id="nameIn" maxlength="20" required placeholder="예: 방지현">
+    <div class="acts"><span class="sp"></span><button type="submit" class="btn go">시작하기</button></div>
+  </form>
+</div>
+<div class="menu" id="menu" role="menu"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const PRI=[{k:'P0',l:'긴급'},{k:'P1',l:'높음'},{k:'P2',l:'보통'},{k:'P3',l:'낮음'}];
+const COLS=[{k:'todo',l:'할 일',h:'가져갈 사람을 기다리는 업무'},{k:'doing',l:'진행 중',h:'누가 맡았는지 표시됩니다'},{k:'done',l:'완료',h:''}];
+const TAGS=['기획','디자인','개발','마케팅','운영'];
+const AVC=['#3a3a3f','#e5242a','#0d8a5f','#e07a00','#7a3fd1','#0b8fb3','#c2367a'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tasks=[],me=null,myName='',canWrite=true,mode='loading';
+try{me=localStorage.getItem('teamboard.name')||null}catch{}
+myName=me||'';
+let filt='all',tagF='',q='',editId=null,fPri=2,dragId=null,loadMsg='',sampleShown=false;
+
+
+const nm=(id,sn)=>sn||id||'동료';
+const meTag=()=>' (나)';
+const isMine=t=>!!me&&t.owner===me;
+const ownerKey=t=>t.owner||t.sOwner||'';
+const ownerName=t=>nm(t.owner,t.sOwner);
+const hash=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)};
+const av=(key,name,cls='')=>`<span class="av ${cls}" style="background:${AVC[hash(key||name)%AVC.length]}" aria-hidden="true">${esc((name||'?').trim().charAt(0))}</span>`;
+const ago=at=>{const d=(Date.now()-at)/60000;if(d<1)return'방금';if(d<60)return Math.floor(d)+'분 전';if(d<1440)return Math.floor(d/60)+'시간 전';return Math.floor(d/1440)+'일 전'};
+const ACT={create:'업무를 등록',claim:'업무를 가져감',release:'업무를 내려놓음',done:'완료',reopen:'다시 엶',pri:'우선순위 변경',progress:'진행률 업데이트',note:'진행 메모 업데이트',edit:'내용 수정',move:'순서 변경'};
+const actText=e=>e.a==='pri'?`우선순위를 ${PRI[e.v]?.k||''} ${PRI[e.v]?.l||''}(으)로 변경`:e.a==='progress'?`진행률 ${Number(e.v)||0}%`:(ACT[e.a]||'변경');
+const sorted=list=>list.slice().sort((a,b)=>(a.pri-b.pri)||((a.rank||0)-(b.rank||0)));
+const priBadge=(p,btn)=>`<${btn?'button type="button" data-act="pri" aria-haspopup="menu" title="우선순위 바꾸기"':'span'} class="pri p${p}">${PRI[p].k}<span>${PRI[p].l}${btn?' ▾':''}</span></${btn?'button':'span'}>`;
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)};
+const byId=id=>tasks.find(t=>t.id===id);
+const addLog=(t,e)=>[{...e,by:me,at:Date.now()},...(t.log||[])].slice(0,12);
+
+/* store: server API, one write at a time per task */
+const chain={};
+const api=(m,u,b)=>fetch(u,{method:m,headers:{'Content-Type':'application/json'},body:b===undefined?undefined:JSON.stringify(b)}).then(async r=>{if(!r.ok){const j=await r.json().catch(()=>({}));const e=new Error(j.error||r.statusText);e.status=r.status;throw e}return r.status===204?null:r.json()});
+const tUrl=id=>'/api/tasks/'+encodeURIComponent(id);
+function save(id,patch){
+  const t=byId(id);if(t)Object.assign(t,patch);render();
+  chain[id]=(chain[id]||Promise.resolve()).then(()=>api('PATCH',tUrl(id),patch)).catch(writeErr);
+  return chain[id];
+}
+function create(data){return api('POST','/api/tasks',data).then(t=>{if(!byId(t.id))tasks.push(t);render()}).catch(writeErr)}
+function remove(id){tasks=tasks.filter(t=>t.id!==id);render();api('DELETE',tUrl(id)).catch(writeErr)}
+function writeErr(e){toast(e&&e.message&&e.status?e.message:'저장하지 못했어요. 인터넷 연결을 확인해 주세요')}
+
+/* actions */
+async function claim(t){
+  if(!me){askName();return}
+  try{const r=await api('POST',tUrl(t.id)+'/claim',{by:me});Object.assign(t,r);render();toast(`‘${t.title}’ 업무를 가져왔어요. 팀 전체에 공유됩니다`)}
+  catch(e){writeErr(e)}
+}
+function setStatus(t,st,extra={}){
+  if(st===t.status&&!Object.keys(extra).length)return;
+  if(st==='doing'&&!t.owner&&!t.sOwner&&t.status!=='doing'){if(Object.keys(extra).length)save(t.id,extra);return claim(t)}
+  const p={status:st,...extra};
+  if(st==='todo'){p.owner=null;p.sOwner=null;p.log=addLog(t,{a:t.status==='done'?'reopen':'release'})}
+  else if(st==='done'){p.progress=100;if(!t.owner&&!t.sOwner)p.owner=me;p.log=addLog(t,{a:'done'})}
+  else if(st==='doing'){p.log=addLog(t,{a:t.status==='done'?'reopen':'move'});if(t.status==='done')p.progress=Math.min(t.progress||0,90)}
+  return save(t.id,p);
+}
+function setPri(t,p){if(p===t.pri)return;const list=sorted(tasks.filter(x=>x.status===t.status&&x.pri===p));const rank=list.length?(list[list.length-1].rank||0)+1:1;save(t.id,{pri:p,rank,log:addLog(t,{a:'pri',v:p})})}
+function step(t,dir){
+  const list=sorted(tasks.filter(x=>x.status===t.status));const i=list.indexOf(t),n=list[i+dir];if(!n)return;
+  if(n.pri===t.pri){const a=t.rank||0,b=n.rank||0;save(t.id,{rank:a===b?b+dir*.5:b,log:addLog(t,{a:'move'})});if(a!==b)save(n.id,{rank:a})}
+  else save(t.id,{pri:n.pri,rank:(n.rank||0)-dir,log:addLog(t,{a:'pri',v:n.pri})});
+}
+
+/* render */
+function visible(t){
+  if(filt==='mine'&&!isMine(t))return false;
+  if(filt==='free'&&(t.owner||t.sOwner||t.status==='done'))return false;
+  if(filt==='hot'&&t.pri>1)return false;
+  if(tagF&&t.tag!==tagF)return false;
+  if(q&&!(t.title+' '+(t.desc||'')+' '+(t.note||'')+' '+ownerName(t)).toLowerCase().includes(q))return false;
+  return true;
+}
+function card(t){
+  const own=t.owner||t.sOwner,mine=isMine(t);
+  let foot=own?`<span class="own">${av(ownerKey(t),ownerName(t))}${esc(ownerName(t))}${mine?meTag():''}</span>`:'<span class="free">담당자 없음</span>';
+  if(canWrite){
+    if(t.status==='todo')foot+=`<button type="button" class="btn go" data-act="claim">가져가기</button>`;
+    else if(t.status==='doing'){if(mine||!t.owner)foot+=`<button type="button" class="btn" data-act="release">내려놓기</button><button type="button" class="btn go" data-act="done">완료</button>`}
+    else foot+=`<button type="button" class="btn" data-act="reopen">다시 열기</button>`;
+  }
+  return `<article class="card p${t.pri} ${t.status}" data-id="${esc(t.id)}" draggable="${canWrite}">
+<div class="r1">${priBadge(t.pri,canWrite)}${t.tag?`<span class="tag">${esc(t.tag)}</span>`:''}${t.sample?'<span class="sample">예시</span>':''}
+${canWrite?`<span class="mv"><button type="button" data-act="up" aria-label="위로 (우선)">↑</button><button type="button" data-act="down" aria-label="아래로">↓</button></span>`:''}</div>
+<h3 data-act="open" tabindex="0">${esc(t.title)}</h3>
+${t.status==='doing'?`<div class="bar" title="진행률 ${Number(t.progress)||0}%"><i style="width:${Math.max(0,Math.min(100,Number(t.progress)||0))}%"></i></div>${t.note?`<p class="nt">${esc(t.note)}</p>`:''}`:''}
+<div class="foot">${foot}</div></article>`;
+}
+function render(){
+  const cnt=s=>tasks.filter(t=>t.status===s).length;
+  const freeN=tasks.filter(t=>t.status==='todo'&&!t.owner&&!t.sOwner).length;
+  $('stats').innerHTML=[['전체',tasks.length],['진행 중',cnt('doing')],['담당자 없음',freeN],['완료',cnt('done')]].map(([l,v])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+  $('newBtn').hidden=!canWrite;
+
+  const notes=[];
+  if(mode==='loading')notes.push(['','팀 보드를 불러오는 중…']);
+  if(loadMsg)notes.push(['warn',loadMsg]);
+  if(tasks.some(t=>t.sample))notes.push(['','‘예시’ 표시가 있는 업무와 담당자는 사용법을 보여주기 위한 샘플입니다. 자유롭게 가져가거나 삭제하세요.']);
+  $('notes').innerHTML=notes.map(([c,m])=>`<p class="note ${c}">${esc(m)}</p>`).join('');
+
+  const groups=new Map();
+  for(const t of sorted(tasks.filter(t=>t.status==='doing'&&(t.owner||t.sOwner)))){const k=ownerKey(t);if(!groups.has(k))groups.set(k,{name:ownerName(t),mine:isMine(t),list:[]});groups.get(k).list.push(t)}
+  if(me&&![...groups.values()].some(g=>g.mine))groups.set(me,{name:myName,mine:true,list:[]});
+  const ppl=[...groups.entries()].sort((a,b)=>(b[1].mine-a[1].mine)||(a[1].list[0]?.pri??9)-(b[1].list[0]?.pri??9));
+  $('people').innerHTML=ppl.length?ppl.map(([k,g])=>`<div class="person${g.mine?' me':''}"><div class="ph">${av(k,g.name)}<b>${esc(g.name)}${g.mine?meTag():''}</b><small>${g.list.length?`진행 중 <span class="num">${g.list.length}</span>건`:'대기 중'}</small></div>
+${g.list.length?g.list.map(t=>`<button type="button" class="pt" data-open="${esc(t.id)}"><span class="l1">${priBadge(t.pri)}<span>${esc(t.title)}</span></span><div class="bar"><i style="width:${Math.max(0,Math.min(100,Number(t.progress)||0))}%"></i></div><em>${Number(t.progress)||0}%${t.note?' · '+esc(t.note):''}</em></button>`).join(''):'<p class="idle">아직 진행 중인 업무가 없어요. 아래 ‘할 일’에서 원하는 업무를 가져가세요.</p>'}</div>`).join(''):'<p class="idle">아직 진행 중인 업무가 없어요.</p>';
+
+  $('tagChips').innerHTML=['',...TAGS].map(g=>`<button type="button" class="chip" data-tag="${esc(g)}" aria-pressed="${tagF===g}">${g||'모든 분야'}</button>`).join('');
+  document.querySelectorAll('#fseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===filt));
+
+  $('board').innerHTML=COLS.map(c=>{const list=sorted(tasks.filter(t=>t.status===c.k&&visible(t)));
+    const empty=mode==='loading'?'불러오는 중…':!tasks.length&&c.k==='todo'?'아직 등록된 업무가 없어요. ‘+ 새 업무’로 첫 업무를 등록해 보세요.':'해당하는 업무가 없어요';
+    return `<section class="col" data-col="${c.k}" aria-label="${c.l}"><div class="ch"><h2>${c.l}</h2><span class="cnt">${list.length}</span><small>${c.h}</small></div>${list.length?list.map(card).join(''):`<div class="empty">${empty}</div>`}</section>`}).join('');
+
+  const ev=[];for(const t of tasks)for(const e of t.log||[])ev.push({...e,t});
+  ev.sort((a,b)=>b.at-a.at);
+  $('feed').innerHTML=ev.length?ev.slice(0,30).map(e=>{const n=nm(e.by,e.sn);return `<li>${av(e.sn?'s:'+e.sn:e.by,n)}<div><b>${esc(n)}</b> · <q>${esc(e.t.title)}</q> ${esc(actText(e))}<time>${ago(e.at)}</time></div></li>`}).join(''):'<li>아직 활동이 없어요.</li>';
+  resolveNames();
+}
+function resolveNames(){}
+
+/* dialog */
+function openDlg(id){
+  editId=id||null;const t=id?byId(id):null;if(id&&!t)return;
+  $('dlgH').textContent=t?'업무 상세':'새 업무';
+  $('fTitle').value=t?t.title:'';$('fDesc').value=t?t.desc||'':'';fPri=t?t.pri:2;
+  $('fTag').innerHTML=TAGS.map(g=>`<option${(t?t.tag:TAGS[0])===g?' selected':''}>${g}</option>`).join('');
+  drawPri();
+  $('progBox').hidden=!(t&&t.status==='doing');
+  $('fProg').value=t?Number(t.progress)||0:0;$('fProgV').textContent=$('fProg').value+'%';$('fNote').value=t?t.note||'':'';
+  $('delBtn').hidden=!t||!canWrite;$('saveBtn').hidden=!canWrite;
+  [...$('dlg').elements].forEach(el=>{if(el.id!=='cancelBtn')el.disabled=!canWrite});
+  $('hist').innerHTML=t?(t.log||[]).map(e=>`<li>${ago(e.at)} · ${esc(nm(e.by,e.sn))} · ${esc(actText(e))}</li>`).join(''):'';
+  $('ov').classList.add('on');setTimeout(()=>$('fTitle').focus(),30);
+}
+function drawPri(){$('fPri').innerHTML=PRI.map((p,i)=>`<button type="button" class="p${i}" data-p="${i}" aria-pressed="${fPri===i}">${p.k} ${p.l}</button>`).join('')}
+const closeDlg=()=>{$('ov').classList.remove('on');editId=null};
+$('fPri').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b){fPri=+b.dataset.p;drawPri()}});
+$('fProg').addEventListener('input',()=>{$('fProgV').textContent=$('fProg').value+'%'});
+$('cancelBtn').addEventListener('click',closeDlg);
+$('ov').addEventListener('click',e=>{if(e.target===$('ov'))closeDlg()});
+$('delBtn').addEventListener('click',()=>{const b=$('delBtn');if(b.dataset.sure){remove(editId);closeDlg();b.dataset.sure='';b.textContent='삭제';toast('업무를 삭제했어요');return}b.dataset.sure='1';b.textContent='정말 삭제할까요?';setTimeout(()=>{b.dataset.sure='';b.textContent='삭제'},3000)});
+$('dlg').addEventListener('submit',e=>{
+  e.preventDefault();const title=$('fTitle').value.trim();if(!title)return;
+  const desc=$('fDesc').value.trim(),tag=$('fTag').value;
+  if(!editId){const list=sorted(tasks.filter(x=>x.status==='todo'&&x.pri===fPri));
+    create({title,desc,pri:fPri,status:'todo',tag,owner:null,sOwner:null,progress:0,note:'',rank:list.length?(list[list.length-1].rank||0)+1:1,createdBy:me,log:addLog({},{a:'create'})});
+    toast('업무를 등록했어요. 팀 전체 보드에 보입니다');closeDlg();return}
+  const t=byId(editId);if(!t){closeDlg();return}
+  const p={};let log=t.log||[];const L=x=>{log=addLog({log},x)};
+  if(title!==t.title||desc!==(t.desc||'')||tag!==t.tag){p.title=title;p.desc=desc;p.tag=tag;L({a:'edit'})}
+  if(fPri!==t.pri){p.pri=fPri;const list=sorted(tasks.filter(x=>x.status===t.status&&x.pri===fPri));p.rank=list.length?(list[list.length-1].rank||0)+1:1;L({a:'pri',v:fPri})}
+  if(t.status==='doing'){const pr=+$('fProg').value,nt=$('fNote').value.trim();if(pr!==(Number(t.progress)||0)){p.progress=pr;L({a:'progress',v:pr})}if(nt!==(t.note||'')){p.note=nt;L({a:'note'})}}
+  if(Object.keys(p).length){p.log=log;save(t.id,p)}
+  closeDlg();
+});
+
+/* priority menu */
+let menuFor=null;
+function openMenu(btn,t){menuFor=t.id;const m=$('menu');m.innerHTML=PRI.map((p,i)=>`<button type="button" role="menuitem" data-mp="${i}">${priBadge(i)}${i===t.pri?' 현재':''}</button>`).join('');m.classList.add('on');const r=btn.getBoundingClientRect();m.style.left=Math.min(r.left,innerWidth-m.offsetWidth-8)+'px';m.style.top=Math.min(r.bottom+4,innerHeight-m.offsetHeight-8)+'px';m.querySelector('button').focus()}
+const closeMenu=()=>{$('menu').classList.remove('on');menuFor=null};
+$('menu').addEventListener('click',e=>{const b=e.target.closest('[data-mp]');const t=byId(menuFor);if(b&&t)setPri(t,+b.dataset.mp);closeMenu()});
+document.addEventListener('click',e=>{if(menuFor&&!e.target.closest('#menu')&&!e.target.closest('[data-act=pri]'))closeMenu()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();if($('ov').classList.contains('on'))closeDlg()}});
+
+/* board events */
+$('board').addEventListener('click',e=>{
+  const a=e.target.closest('[data-act]');if(!a)return;const t=byId(a.closest('.card')?.dataset.id);if(!t)return;
+  const act=a.dataset.act;
+  if(act==='open')openDlg(t.id);else if(act==='pri')openMenu(a,t);else if(act==='claim')claim(t);
+  else if(act==='release')setStatus(t,'todo');else if(act==='done'){setStatus(t,'done');toast('완료! 팀에 공유됐어요')}
+  else if(act==='reopen')setStatus(t,'todo');else if(act==='up')step(t,-1);else if(act==='down')step(t,1);
+});
+$('board').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('h3[data-act=open]'))openDlg(e.target.closest('.card').dataset.id)});
+$('people').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)openDlg(b.dataset.open)});
+$('board').addEventListener('dragstart',e=>{const c=e.target.closest('.card');if(!c)return;dragId=c.dataset.id;c.classList.add('drag');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',dragId)}catch{}});
+$('board').addEventListener('dragend',()=>{dragId=null;document.querySelectorAll('.drag,.over').forEach(x=>x.classList.remove('drag','over'))});
+$('board').addEventListener('dragover',e=>{const c=e.target.closest('.col');if(!c||!dragId)return;e.preventDefault();document.querySelectorAll('.col.over').forEach(x=>x!==c&&x.classList.remove('over'));c.classList.add('over')});
+$('board').addEventListener('drop',e=>{
+  const c=e.target.closest('.col');const t=byId(dragId);if(!c||!t)return;e.preventDefault();
+  const st=c.dataset.col,over=e.target.closest('.card');const tgt=over&&byId(over.dataset.id);
+  let extra={};
+  if(tgt&&tgt!==t){extra={pri:tgt.pri,rank:(tgt.rank||0)-.5}}
+  else if(st!==t.status){const list=sorted(tasks.filter(x=>x.status===st&&x.pri===t.pri));extra={rank:list.length?(list[list.length-1].rank||0)+1:1}}
+  if(extra.pri!==undefined&&extra.pri!==t.pri)extra.log=addLog(t,{a:'pri',v:extra.pri});
+  else if(st===t.status&&extra.rank!==undefined)extra.log=addLog(t,{a:'move'});
+  if(st===t.status){if(Object.keys(extra).length)save(t.id,extra)}else{delete extra.log;setStatus(t,st,extra)}
+});
+$('fseg').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){filt=b.dataset.f;render()}});
+$('tagChips').addEventListener('click',e=>{const b=e.target.closest('[data-tag]');if(b){tagF=b.dataset.tag;render()}});
+$('q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();render()});
+$('newBtn').addEventListener('click',()=>me?openDlg(null):askName());
+setInterval(()=>{if(!$('ov').classList.contains('on')&&!dragId&&!menuFor)render()},60000);
+
+/* name */
+function askName(){$('nameIn').value=me||'';$('nameOv').classList.add('on');setTimeout(()=>$('nameIn').focus(),30)}
+function showWho(){$('whoBtn').textContent=me?me+' · 이름 변경':'이름 입력'}
+$('nameDlg').addEventListener('submit',e=>{e.preventDefault();const v=$('nameIn').value.trim().slice(0,20);if(!v)return;me=myName=v;try{localStorage.setItem('teamboard.name',v)}catch{}$('nameOv').classList.remove('on');showWho();render()});
+$('whoBtn').addEventListener('click',askName);
+
+/* boot: live updates from the server */
+showWho();render();
+if(!me)askName();
+{
+  const es=new EventSource('/api/events');
+  const timer=setTimeout(()=>{if(mode==='loading'){loadMsg='서버에 연결하지 못했어요. 다시 시도하는 중입니다.';render()}},10000);
+  es.addEventListener('tasks',e=>{clearTimeout(timer);try{tasks=JSON.parse(e.data)}catch{return}mode='live';loadMsg='';render()});
+  es.onerror=()=>{if(mode==='live'){loadMsg='서버와 연결이 끊겨 다시 연결하는 중이에요. 그동안 바뀐 내용은 다시 연결되면 보입니다.';render()}};
+}
+}
+</script>
+</body>
+</html>
