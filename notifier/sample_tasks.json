@@ -1,0 +1,59 @@
+[
+ {
+  "id": "t02",
+  "data": {
+   "created": 1796275736352,
+   "desc": "콜드 스타트 기준 로그인까지 4.2초. 목표 2초 이하.",
+   "log": [
+    {
+     "a": "create",
+     "at": 1796527736352,
+     "by": null,
+     "sn": "김서연"
+    }
+   ],
+   "note": "",
+   "owner": null,
+   "pri": 0,
+   "progress": 0,
+   "rank": 2,
+   "sOwner": null,
+   "sample": true,
+   "status": "todo",
+   "tag": "개발",
+   "title": "모바일 로그인 속도 개선"
+  }
+ },
+ {
+  "id": "t04",
+  "data": {
+   "created": 1796275736352,
+   "desc": "가입 후 첫 3화면. 이탈률이 가장 높은 2번째 화면 우선.",
+   "log": [
+    {
+     "a": "pri",
+     "at": 1796513336352,
+     "by": null,
+     "sn": "김서연",
+     "v": 1
+    },
+    {
+     "a": "create",
+     "at": 1796448536352,
+     "by": null,
+     "sn": "김서연"
+    }
+   ],
+   "note": "",
+   "owner": null,
+   "pri": 1,
+   "progress": 0,
+   "rank": 1,
+   "sOwner": null,
+   "sample": true,
+   "status": "todo",
+   "tag": "디자인",
+   "title": "온보딩 화면 리디자인 시안"
+  }
+ }
+]
