@@ -81,6 +81,42 @@ function broadcast() {
 setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 25000).unref();
 
 /* ---------- 텔레그램 ---------- */
+async function tg(method, payload) {
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${TG_TOKEN}/${method}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload || {}),
+    });
+    const j = await r.json().catch(() => ({}));
+    return j.ok ? { ok: true, result: j.result } : { ok: false, error: j.description || `HTTP ${r.status}` };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+}
+
+// 연동 점검: 단계별 결과를 사람이 읽을 수 있게 돌려줍니다. 토큰 값은 절대 내보내지 않습니다.
+let lastTest = 0;
+async function telegramCheck() {
+  const steps = [];
+  const add = (name, ok, detail) => steps.push({ 단계: name, 결과: ok ? '성공' : '실패', 내용: detail });
+  add('봇 토큰 환경 변수 (TELEGRAM_BOT_TOKEN)', !!TG_TOKEN,
+    TG_TOKEN ? `들어 있음 (${TG_TOKEN.length}자, 형식 ${/^\d+:[\w-]{30,}$/.test(TG_TOKEN) ? '정상' : '이상함: 숫자:영문 형태여야 함'})` : '없음. Railway Variables에 정확히 이 이름으로 넣어 주세요');
+  add('채팅 ID 환경 변수 (TELEGRAM_CHAT_ID)', !!TG_CHAT,
+    TG_CHAT ? `들어 있음 (${TG_CHAT})${/^-?\d+$/.test(TG_CHAT) ? '' : ' 숫자가 아님: 확인 필요'}` : '없음. Railway Variables에 정확히 이 이름으로 넣어 주세요');
+  if (!TG_TOKEN || !TG_CHAT) return { 성공: false, steps };
+  const me = await tg('getMe');
+  add('봇 토큰 확인 (getMe)', me.ok, me.ok ? `봇 @${me.result.username}` : `${me.error} (Unauthorized면 토큰이 틀림)`);
+  if (!me.ok) return { 성공: false, steps };
+  const sent = await tg('sendMessage', {
+    chat_id: TG_CHAT,
+    text: `[테스트] 팀 업무 보드와 텔레그램이 연결됐습니다.\n${new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}`,
+  });
+  add('테스트 메시지 보내기', sent.ok, sent.ok ? '보냄. 텔레그램을 확인하세요' :
+    `${sent.error} (chat not found면 채팅 ID가 틀렸거나 봇에게 먼저 /start를 보내지 않은 것)`);
+  return { 성공: sent.ok, steps };
+}
+
 async function notifyNewTask(t) {
   if (!TG_TOKEN || !TG_CHAT) {
     console.log('TELEGRAM_BOT_TOKEN 또는 TELEGRAM_CHAT_ID가 없어 알림을 건너뜁니다');
@@ -91,18 +127,9 @@ async function notifyNewTask(t) {
   if (t.createdBy) lines.push(`등록: ${t.createdBy}`);
   if (t.desc) lines.push('', t.desc.length > 300 ? t.desc.slice(0, 300) + '…' : t.desc);
   if (PUBLIC_URL) lines.push('', `보드에서 보기: ${PUBLIC_URL}`);
-  try {
-    const r = await fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: TG_CHAT, text: lines.join('\n'), disable_web_page_preview: true }),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!j.ok) console.error('텔레그램 알림 실패:', j.description || r.status);
-    else console.log('텔레그램 알림 보냄:', t.title);
-  } catch (e) {
-    console.error('텔레그램 알림 실패:', e.message);
-  }
+  const r = await tg('sendMessage', { chat_id: TG_CHAT, text: lines.join('\n'), disable_web_page_preview: true });
+  if (r.ok) console.log('텔레그램 알림 보냄:', t.title);
+  else console.error('텔레그램 알림 실패:', r.error);
 }
 
 /* ---------- HTTP ---------- */
@@ -141,6 +168,13 @@ const server = http.createServer(async (req, res) => {
       return fs.createReadStream(PAGE_FILE).pipe(res);
     }
     if (req.method === 'GET' && p === '/api/tasks') return send(res, 200, tasks);
+    if (req.method === 'GET' && p === '/telegram-test') {
+      if (Date.now() - lastTest < 10000) return send(res, 429, { 안내: '10초 뒤에 다시 시도해 주세요' });
+      lastTest = Date.now();
+      const r = await telegramCheck();
+      console.log('텔레그램 점검:', JSON.stringify(r));
+      return send(res, 200, r);
+    }
     if (req.method === 'GET' && p === '/api/events') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
       res.write(`event: tasks\ndata: ${JSON.stringify(tasks)}\n\n`);
@@ -192,4 +226,5 @@ server.listen(PORT, () => {
   console.log(`팀 업무 보드 실행 중: 포트 ${PORT}`);
   console.log(`텔레그램 알림: ${TG_TOKEN && TG_CHAT ? '켜짐' : '꺼짐 (환경 변수 없음)'}`);
   console.log(`팀 비밀번호: ${PASSWORD ? '켜짐' : '꺼짐'}`);
+  if (TG_TOKEN) tg('getMe').then(r => console.log(r.ok ? `텔레그램 봇 확인: @${r.result.username}` : `텔레그램 봇 토큰 오류: ${r.error}`));
 });
