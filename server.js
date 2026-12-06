@@ -18,6 +18,10 @@ const PAGE_FILE = path.join(__dirname, 'public', 'index.html');
 const ADMIN_FILE = path.join(__dirname, 'public', 'admin.html');
 const TG_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
 const TG_CHAT = (process.env.TELEGRAM_CHAT_ID || '').trim();
+const SOL_KEY = (process.env.SOLAPI_API_KEY || '').trim();
+const SOL_SECRET = (process.env.SOLAPI_API_SECRET || '').trim();
+const SOL_FROM = (process.env.SOLAPI_SENDER || '').replace(/\D/g, '');
+const SOL_TO = (process.env.SOLAPI_TO || '').split(',').map(n => n.replace(/\D/g, '')).filter(Boolean);
 const PASSWORD = process.env.BOARD_PASSWORD || '';
 const PUBLIC_URL = process.env.PUBLIC_URL ||
   (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '');
@@ -118,11 +122,53 @@ async function telegramCheck() {
   return { 성공: sent.ok, steps };
 }
 
-async function notifyNewTask(t) {
-  if (!TG_TOKEN || !TG_CHAT) {
-    console.log('TELEGRAM_BOT_TOKEN 또는 TELEGRAM_CHAT_ID가 없어 알림을 건너뜁니다');
-    return;
+/* ---------- 솔라피 문자 (SMS/LMS) ---------- */
+// 인증: Authorization: HMAC-SHA256 apiKey=..., date=..., salt=..., signature=HMAC(date+salt, secret)
+async function solapiSend(to, text) {
+  const date = new Date().toISOString();
+  const salt = crypto.randomBytes(16).toString('hex');
+  const signature = crypto.createHmac('sha256', SOL_SECRET).update(date + salt).digest('hex');
+  try {
+    const r = await fetch('https://api.solapi.com/messages/v4/send', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `HMAC-SHA256 apiKey=${SOL_KEY}, date=${date}, salt=${salt}, signature=${signature}`,
+      },
+      body: JSON.stringify({ message: { to, from: SOL_FROM, text } }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, error: `${j.errorCode || 'HTTP ' + r.status} ${j.errorMessage || ''}`.trim() };
+    if (j.statusCode && !String(j.statusCode).startsWith('2')) return { ok: false, error: `${j.statusCode} ${j.statusMessage || ''}`.trim() };
+    return { ok: true, result: j };
+  } catch (e) {
+    return { ok: false, error: e.message };
   }
+}
+const mask = n => n.length > 7 ? n.slice(0, 3) + '****' + n.slice(-4) : n;
+
+let lastSmsTest = 0;
+async function smsCheck() {
+  const steps = [];
+  const add = (name, ok, detail) => steps.push({ 단계: name, 결과: ok ? '성공' : '실패', 내용: detail });
+  add('API 키 (SOLAPI_API_KEY)', !!SOL_KEY, SOL_KEY ? `들어 있음 (${SOL_KEY.length}자)` : '없음. Railway Variables에 정확히 이 이름으로 넣어 주세요');
+  add('API 시크릿 (SOLAPI_API_SECRET)', !!SOL_SECRET, SOL_SECRET ? `들어 있음 (${SOL_SECRET.length}자)` : '없음. Railway Variables에 정확히 이 이름으로 넣어 주세요');
+  add('발신번호 (SOLAPI_SENDER)', !!SOL_FROM, SOL_FROM ? `${SOL_FROM} (솔라피에 등록·인증된 번호여야 함)` : '없음. 솔라피에 등록한 발신번호를 넣어 주세요');
+  add('받는 번호 (SOLAPI_TO)', SOL_TO.length > 0, SOL_TO.length ? `${SOL_TO.map(mask).join(', ')} (${SOL_TO.length}명)` : '없음. 여러 명이면 쉼표로 구분');
+  if (!SOL_KEY || !SOL_SECRET || !SOL_FROM || !SOL_TO.length) return { 성공: false, steps };
+  const text = `[팀 업무 보드] 문자 알림 테스트입니다. ${new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}`;
+  let allOk = true;
+  for (const to of SOL_TO) {
+    const r = await solapiSend(to, text);
+    allOk = allOk && r.ok;
+    add(`문자 보내기 → ${mask(to)}`, r.ok, r.ok ? '접수됨. 휴대폰을 확인하세요' :
+      `${r.error} (발신번호 미등록, 잔액 부족, 키 오류인지 솔라피 콘솔에서 확인)`);
+  }
+  return { 성공: allOk, steps };
+}
+
+async function notifyTelegram(t) {
+  if (!TG_TOKEN || !TG_CHAT) return;
   const lines = [`[새 업무] ${t.title}`, `우선순위: ${PRI[t.pri] || '-'}`];
   if (t.tag) lines.push(`분야: ${t.tag}`);
   if (t.createdBy) lines.push(`등록: ${t.createdBy}`);
@@ -131,6 +177,24 @@ async function notifyNewTask(t) {
   const r = await tg('sendMessage', { chat_id: TG_CHAT, text: lines.join('\n'), disable_web_page_preview: true });
   if (r.ok) console.log('텔레그램 알림 보냄:', t.title);
   else console.error('텔레그램 알림 실패:', r.error);
+}
+
+async function notifySms(t) {
+  if (!SOL_KEY || !SOL_SECRET || !SOL_FROM || !SOL_TO.length) return;
+  // 짧게 유지: 한글 약 45자(90바이트)를 넘으면 솔라피가 LMS로 보내 요금이 올라감
+  const who = t.createdBy ? ` (${t.createdBy})` : '';
+  const text = `[새 업무] ${(PRI[t.pri] || '').split(' ')[0]} ${t.title}${who}`;
+  for (const to of SOL_TO) {
+    const r = await solapiSend(to, text);
+    if (r.ok) console.log('문자 알림 보냄:', mask(to), t.title);
+    else console.error('문자 알림 실패:', mask(to), r.error);
+  }
+}
+
+function notifyNewTask(t) {
+  if (!TG_TOKEN || !TG_CHAT) console.log('텔레그램 환경 변수가 없어 텔레그램 알림을 건너뜁니다');
+  notifyTelegram(t);
+  notifySms(t);
 }
 
 /* ---------- HTTP ---------- */
@@ -172,6 +236,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/admin') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
       return fs.createReadStream(ADMIN_FILE).pipe(res);
+    }
+    if (req.method === 'POST' && p === '/api/admin/sms-test') {
+      if (Date.now() - lastSmsTest < 30000) return send(res, 429, { 안내: '문자는 30초에 한 번만 보낼 수 있어요. 잠시 뒤에 다시 시도해 주세요' });
+      lastSmsTest = Date.now();
+      const r = await smsCheck();
+      console.log('문자 점검:', JSON.stringify(r));
+      return send(res, 200, r);
     }
     if (req.method === 'POST' && p === '/api/admin/telegram-test') {
       if (Date.now() - lastTest < 10000) return send(res, 429, { 안내: '10초 뒤에 다시 시도해 주세요' });
@@ -230,6 +301,7 @@ load();
 server.listen(PORT, () => {
   console.log(`팀 업무 보드 실행 중: 포트 ${PORT}`);
   console.log(`텔레그램 알림: ${TG_TOKEN && TG_CHAT ? '켜짐' : '꺼짐 (환경 변수 없음)'}`);
+  console.log(`문자 알림(솔라피): ${SOL_KEY && SOL_SECRET && SOL_FROM && SOL_TO.length ? `켜짐 (받는 사람 ${SOL_TO.length}명)` : '꺼짐 (환경 변수 없음)'}`);
   console.log(`팀 비밀번호: ${PASSWORD ? '켜짐' : '꺼짐'}`);
   if (TG_TOKEN) tg('getMe').then(r => console.log(r.ok ? `텔레그램 봇 확인: @${r.result.username}` : `텔레그램 봇 토큰 오류: ${r.error}`));
 });
